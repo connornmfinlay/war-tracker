@@ -1,11 +1,24 @@
 import { XMLParser } from 'fast-xml-parser';
 
 import { isWarRelated, severityOf, theatreOf } from './classify';
+import { categoryOf, locate } from './geo';
 import type { CityInfo, RedAlert, SourceDef, WarEvent } from './types';
 
 const ENTITIES: Record<string, string> = {
-  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'",
-  hellip: '…', mdash: '—', ndash: '–', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  '#39': "'",
+  hellip: '…',
+  mdash: '—',
+  ndash: '–',
+  rsquo: '’',
+  lsquo: '‘',
+  rdquo: '”',
+  ldquo: '“',
 };
 
 export function decodeEntities(s: string): string {
@@ -61,6 +74,8 @@ function build(
   if (!t) return null;
   const body = `${t}\n${summary}`;
   if (source.filter && !isWarRelated(body)) return null;
+  const place = locate(t, summary);
+  const theatre = theatreOf(body);
   return {
     id: `${source.id}:${key || url || t}`,
     sourceId: source.id,
@@ -70,8 +85,10 @@ function build(
     summary: summary && summary !== t ? summary : undefined,
     url,
     time: Number.isFinite(time) ? time : Date.now(),
-    theatre: theatreOf(body),
+    theatre: theatre !== 'other' ? theatre : (place?.theatre ?? source.theatre ?? 'other'),
     severity: severityOf(body),
+    category: categoryOf(body),
+    ...(place && { lat: place.lat, lng: place.lng, place: place.name, precision: place.precision }),
   };
 }
 
@@ -91,7 +108,100 @@ export function parseFeed(body: string, source: SourceDef): WarEvent[] {
     const url = atomLink(it.link) || undefined;
     const date = text(it.pubDate ?? it['dc:date'] ?? it.published ?? it.updated);
     const summary = stripHtml(text(it.description ?? it.summary ?? it.content)).slice(0, 400);
-    const ev = build(source, text(it.guid ?? it.id), stripHtml(text(it.title)), summary, url, Date.parse(date));
+    const ev = build(
+      source,
+      text(it.guid ?? it.id),
+      stripHtml(text(it.title)),
+      summary,
+      url,
+      Date.parse(date),
+    );
+    if (ev) out.push(ev);
+  }
+  return out;
+}
+
+/**
+ * Replaces an item's text with its English translation and re-runs the English-only
+ * classifiers (region, severity, type, location) on it.
+ */
+export function applyTranslation(e: WarEvent, source: SourceDef, title: string, summary: string): WarEvent {
+  const t = title.trim() || e.title;
+  const s = summary.trim();
+  const body = `${t}\n${s}`;
+  const place = locate(t, s);
+  const theatre = theatreOf(body);
+  return {
+    ...e,
+    title: t,
+    summary: s || undefined,
+    originalTitle: e.title,
+    originalSummary: e.summary,
+    lang: source.lang,
+    country: source.country,
+    theatre: theatre === 'other' ? (place?.theatre ?? 'mideast') : theatre,
+    severity: severityOf(body),
+    category: categoryOf(body),
+    lat: place?.lat,
+    lng: place?.lng,
+    place: place?.name,
+    precision: place?.precision,
+  };
+}
+
+/**
+ * Splits a social post into a headline and the rest. Posts often open with a short line like
+ * "#Germany" or "Joint IDF announcement:", so lines are added until the headline says something.
+ */
+export function headline(text: string): { title: string; summary: string } {
+  const lines = text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const weak = (s: string) => s.length < 25 || /:\s*$/.test(s) || /^(#\S+\s*)+$/.test(s);
+  let n = 1;
+  while (n < lines.length && weak(lines.slice(0, n).join(' '))) n++;
+  const head = lines.slice(0, n).join(' ');
+  const title = head.length > 220 ? `${head.slice(0, 217)}…` : head;
+  const summary = (head.length > 220 ? lines.join('\n') : lines.slice(n).join('\n')).slice(0, 600);
+  return { title, summary };
+}
+
+interface BlueskyFeed {
+  feed?: {
+    reason?: unknown;
+    post?: {
+      uri?: string;
+      author?: { handle?: string; displayName?: string };
+      record?: { text?: string; createdAt?: string };
+    };
+  }[];
+}
+
+/** Parses a Bluesky `app.bsky.feed.getAuthorFeed` response, skipping reposts. */
+export function parseBluesky(body: string, source: SourceDef): WarEvent[] {
+  let data: BlueskyFeed;
+  try {
+    data = JSON.parse(body);
+  } catch {
+    throw new Error(body.slice(0, 120) || 'Bad Bluesky response');
+  }
+  if (!Array.isArray(data.feed)) throw new Error('Bad Bluesky response');
+  const out: WarEvent[] = [];
+  for (const item of data.feed) {
+    const post = item.post;
+    if (item.reason || !post?.uri || !post.record?.text) continue;
+    const rkey = post.uri.split('/').pop();
+    const handle = post.author?.handle ?? source.target;
+    const { title, summary } = headline(post.record.text);
+    const ev = build(
+      source,
+      rkey ?? post.uri,
+      title,
+      summary,
+      `https://bsky.app/profile/${handle}/post/${rkey}`,
+      Date.parse(post.record.createdAt ?? ''),
+    );
     if (ev) out.push(ev);
   }
   return out;
@@ -106,15 +216,7 @@ export function parseTelegram(html: string, source: SourceDef): WarEvent[] {
     const time = Date.parse(chunk.match(/<time datetime="([^"]+)"/)?.[1] ?? '');
     const raw = chunk.match(/class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/)?.[1];
     if (!raw) continue;
-    const lines = stripHtml(raw).split('\n');
-    // Channels often open with a short line like "#Germany" or "Joint IDF announcement:";
-    // keep adding lines until the headline says something.
-    const weak = (s: string) => s.length < 25 || /:\s*$/.test(s) || /^(#\S+\s*)+$/.test(s);
-    let n = 1;
-    while (n < lines.length && weak(lines.slice(0, n).join(' '))) n++;
-    const head = lines.slice(0, n).join(' ');
-    const title = head.length > 220 ? `${head.slice(0, 217)}…` : head;
-    const summary = (head.length > 220 ? lines.join('\n') : lines.slice(n).join('\n')).slice(0, 600);
+    const { title, summary } = headline(stripHtml(raw));
     const ev = build(source, post, title, summary, `https://t.me/${post}`, time);
     if (ev) out.push(ev);
   }
@@ -210,6 +312,9 @@ export function redAlertToEvent(a: RedAlert, cities: Record<string, CityInfo>): 
     severity: a.isDrill ? 'normal' : 'critical',
     lat: first?.lat,
     lng: first?.lng,
+    place: first?.en,
+    precision: first ? 2 : undefined,
+    category: 'siren',
   };
 }
 

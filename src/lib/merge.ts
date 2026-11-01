@@ -32,6 +32,7 @@ export function mergeEvents(
     if (e.kind !== 'redalert') byStory.set(storyKey(e.title), e.id);
   }
   const added: WarEvent[] = [];
+  let changed = false;
   for (const e of incoming) {
     if (events[e.id] || now - e.time > MAX_AGE_MS) continue;
     const key = e.kind === 'redalert' ? '' : storyKey(e.title);
@@ -41,6 +42,7 @@ export function mergeEvents(
       const also = dup.alsoReportedBy ?? [];
       if (!also.includes(e.sourceName) && dup.sourceName !== e.sourceName) {
         events[dup.id] = { ...dup, alsoReportedBy: [...also, e.sourceName] };
+        changed = true;
       }
       continue;
     }
@@ -48,7 +50,17 @@ export function mergeEvents(
     if (key) byStory.set(key, e.id);
     added.push(e);
   }
-  return { events: prune(events, now), added };
+  const pruned = prune(events, now);
+  // Hand back the same object when nothing changed so screens don't re-render on every poll.
+  if (
+    !added.length &&
+    !changed &&
+    pruned === events &&
+    Object.keys(pruned).length === Object.keys(existing).length
+  ) {
+    return { events: existing, added };
+  }
+  return { events: pruned, added };
 }
 
 function prune(events: Record<string, WarEvent>, now: number): Record<string, WarEvent> {

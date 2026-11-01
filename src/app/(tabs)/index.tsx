@@ -28,6 +28,7 @@ export default function LiveFeed() {
   const navigation = useNavigation();
   const events = useTracker((s) => s.events);
   const status = useTracker((s) => s.status);
+  const saving = useTracker((s) => s.cellular && s.dataSaver);
   const now = useNow();
   const [theatre, setTheatre] = useState<TheatreFilter>(params.theatre ?? 'all');
   const [majorOnly, setMajorOnly] = useState(false);
@@ -43,7 +44,13 @@ export default function LiveFeed() {
   }
 
   const lastFetch = useMemo(
-    () => Math.max(0, ...Object.values(status).filter((s) => s.ok).map((s) => s.lastFetch)),
+    () =>
+      Math.max(
+        0,
+        ...Object.values(status)
+          .filter((s) => s.ok)
+          .map((s) => s.lastFetch),
+      ),
     [status],
   );
 
@@ -52,11 +59,14 @@ export default function LiveFeed() {
       headerRight: () => (
         <View style={styles.live}>
           <View style={[styles.dot, { backgroundColor: lastFetch ? colors.ok : colors.muted }]} />
-          <Text style={styles.liveText}>{lastFetch ? `updated ${timeAgo(lastFetch, now)}` : 'connecting…'}</Text>
+          <Text style={styles.liveText}>
+            {lastFetch ? `updated ${timeAgo(lastFetch, now)}` : 'connecting…'}
+            {saving ? ' · data saver' : ''}
+          </Text>
         </View>
       ),
     });
-  }, [navigation, lastFetch, now]);
+  }, [navigation, lastFetch, now, saving]);
 
   const counts = useMemo(() => {
     const c: Partial<Record<TheatreFilter, number>> = { all: 0 };
@@ -86,7 +96,10 @@ export default function LiveFeed() {
     setRefreshing(false);
   }, []);
 
-  const renderItem = useCallback(({ item }: { item: WarEvent }) => <EventCard event={item} now={now} />, [now]);
+  const renderItem = useCallback(
+    ({ item }: { item: WarEvent }) => <EventCard event={item} now={now} />,
+    [now],
+  );
 
   return (
     <View style={styles.screen}>
@@ -102,7 +115,11 @@ export default function LiveFeed() {
           autoCorrect={false}
         />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          <Chip label={`All ${counts.all ?? 0}`} active={theatre === 'all'} onPress={() => setTheatre('all')} />
+          <Chip
+            label={`All ${counts.all ?? 0}`}
+            active={theatre === 'all'}
+            onPress={() => setTheatre('all')}
+          />
           {THEATRES.map((t) => (
             <Chip
               key={t.id}
@@ -114,7 +131,12 @@ export default function LiveFeed() {
           ))}
         </ScrollView>
         <View style={styles.chips}>
-          <Chip label="Major only" active={majorOnly} onPress={() => setMajorOnly((v) => !v)} color={colors.high} />
+          <Chip
+            label="Major only"
+            active={majorOnly}
+            onPress={() => setMajorOnly((v) => !v)}
+            color={colors.high}
+          />
           <Chip label="Hide sirens" active={hideAlerts} onPress={() => setHideAlerts((v) => !v)} />
         </View>
       </View>
@@ -122,7 +144,9 @@ export default function LiveFeed() {
         data={list}
         keyExtractor={(e) => e.id}
         renderItem={renderItem}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.text} />}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.text} />
+        }
         contentContainerStyle={{ paddingBottom: 24 }}
         initialNumToRender={12}
         windowSize={9}
@@ -141,7 +165,11 @@ function Chip(props: { label: string; active: boolean; onPress: () => void; colo
   return (
     <Pressable
       onPress={props.onPress}
-      style={[styles.chip, { borderColor: props.active ? c : colors.border }, props.active && { backgroundColor: `${c}22` }]}
+      style={[
+        styles.chip,
+        { borderColor: props.active ? c : colors.border },
+        props.active && { backgroundColor: `${c}22` },
+      ]}
     >
       <Text style={[styles.chipText, { color: props.active ? c : colors.muted }]}>{props.label}</Text>
     </Pressable>

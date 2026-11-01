@@ -45,6 +45,10 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen name="map" options={{ title: 'Map', tabBarIcon: icon('map-outline') }} />
+      <Tabs.Screen
+        name="regional"
+        options={{ title: 'Regional', headerTitle: 'Regional press (translated)', tabBarIcon: icon('language-outline') }}
+      />
       <Tabs.Screen name="sources" options={{ title: 'Sources', tabBarIcon: icon('radio-outline') }} />
     </Tabs>
   );

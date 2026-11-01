@@ -2,9 +2,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
-import { refreshAll } from '@/lib/poller';
-import { makeCustomSource } from '@/lib/sources';
-import { allSources, useTracker } from '@/lib/store';
+import { refreshAll, SAVER_FACTOR } from '@/lib/poller';
+import {
+  CONTROL_SOURCE,
+  FRONTLINE_SOURCE,
+  LANG_NAMES,
+  makeCustomSource,
+  REGIONAL_SOURCES,
+} from '@/lib/sources';
+import { allSources, isOn, useTracker } from '@/lib/store';
 import { timeAgo } from '@/lib/time';
 import type { SourceDef } from '@/lib/types';
 import { colors } from '@/ui/theme';
@@ -13,20 +19,31 @@ import { useNow } from '@/ui/useNow';
 const KIND_LABEL: Record<SourceDef['kind'], string> = {
   redalert: 'Sirens',
   telegram: 'Telegram',
+  bluesky: 'Bluesky',
   gdelt: 'News index',
   rss: 'RSS',
+  frontline: 'Map layer',
 };
+
+const every = (sec: number) => (sec >= 3600 ? `${sec / 3600}h` : sec >= 120 ? `${sec / 60}m` : `${sec}s`);
 
 export default function Sources() {
   const custom = useTracker((s) => s.custom);
   const disabled = useTracker((s) => s.disabled);
+  const enabled = useTracker((s) => s.enabled);
   const status = useTracker((s) => s.status);
   const toggle = useTracker((s) => s.toggle);
   const addCustom = useTracker((s) => s.addCustom);
   const removeCustom = useTracker((s) => s.removeCustom);
-  const sources = useMemo(() => allSources(custom), [custom]);
+  const dataSaver = useTracker((s) => s.dataSaver);
+  const setDataSaver = useTracker((s) => s.setDataSaver);
+  const cellular = useTracker((s) => s.cellular);
+  const sources = useMemo(
+    () => [...allSources(custom), ...REGIONAL_SOURCES, FRONTLINE_SOURCE, CONTROL_SOURCE],
+    [custom],
+  );
   const now = useNow();
-  const [kind, setKind] = useState<'telegram' | 'rss'>('telegram');
+  const [kind, setKind] = useState<'telegram' | 'bluesky' | 'rss'>('telegram');
   const [input, setInput] = useState('');
 
   const add = () => {
@@ -34,7 +51,11 @@ export default function Sources() {
     if (!src) {
       Alert.alert(
         'Not recognised',
-        kind === 'telegram' ? 'Enter a public channel name, e.g. @channelname or t.me/channelname.' : 'Enter a full feed URL starting with https://',
+        kind === 'telegram'
+          ? 'Enter a public channel name, e.g. @channelname or t.me/channelname.'
+          : kind === 'bluesky'
+            ? 'Enter a Bluesky handle, e.g. name.bsky.social, or a bsky.app profile link.'
+            : 'Enter a full feed URL starting with https://',
       );
       return;
     }
@@ -48,7 +69,7 @@ export default function Sources() {
 
   const renderItem = ({ item }: { item: SourceDef }) => {
     const st = status[item.id];
-    const on = !disabled.includes(item.id);
+    const on = isOn(item, disabled, enabled);
     const line = !on
       ? 'Off'
       : !st
@@ -60,10 +81,24 @@ export default function Sources() {
       <View style={styles.row}>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={styles.name}>{item.name}</Text>
+          {item.note ? (
+            <Text style={styles.note}>
+              {item.note}
+              {item.optIn ? ' · off by default' : ''}
+            </Text>
+          ) : null}
           <Text style={styles.kind}>
-            {KIND_LABEL[item.kind]} · every {item.intervalSec}s{item.filter ? ' · war-filtered' : ''}
+            {KIND_LABEL[item.kind]}
+            {item.lang ? ` · ${LANG_NAMES[item.lang] ?? item.lang} → English` : ''} · every{' '}
+            {every(item.intervalSec)}
+            {item.filter ? ' · war-filtered' : ''}
           </Text>
-          <Text style={[styles.status, { color: !on ? colors.muted : st && !st.ok ? colors.critical : colors.ok }]}>
+          <Text
+            style={[
+              styles.status,
+              { color: !on ? colors.muted : st && !st.ok ? colors.critical : colors.ok },
+            ]}
+          >
             {line}
           </Text>
         </View>
@@ -87,12 +122,33 @@ export default function Sources() {
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={
         <View style={styles.add}>
+          <View style={[styles.row, { marginHorizontal: 0 }]}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.name}>Data saver on mobile data</Text>
+              <Text style={styles.kind}>
+                Checks sources {SAVER_FACTOR}× less often on mobile data (map layers 4×). Live sirens still
+                every 5 s.
+              </Text>
+              <Text style={[styles.status, { color: cellular && dataSaver ? colors.high : colors.muted }]}>
+                {cellular
+                  ? dataSaver
+                    ? 'On mobile data · saving data now'
+                    : 'On mobile data · full speed'
+                  : 'On Wi-Fi · full speed'}
+              </Text>
+            </View>
+            <Switch value={dataSaver} onValueChange={setDataSaver} />
+          </View>
           <Text style={styles.heading}>Add a source</Text>
           <View style={styles.seg}>
-            {(['telegram', 'rss'] as const).map((k) => (
-              <Pressable key={k} onPress={() => setKind(k)} style={[styles.segBtn, kind === k && styles.segOn]}>
+            {(['telegram', 'bluesky', 'rss'] as const).map((k) => (
+              <Pressable
+                key={k}
+                onPress={() => setKind(k)}
+                style={[styles.segBtn, kind === k && styles.segOn]}
+              >
                 <Text style={[styles.segText, kind === k && { color: colors.text }]}>
-                  {k === 'telegram' ? 'Telegram channel' : 'RSS / Atom feed'}
+                  {k === 'telegram' ? 'Telegram' : k === 'bluesky' ? 'Bluesky' : 'RSS feed'}
                 </Text>
               </Pressable>
             ))}
@@ -102,7 +158,13 @@ export default function Sources() {
               style={styles.input}
               value={input}
               onChangeText={setInput}
-              placeholder={kind === 'telegram' ? '@channelname' : 'https://example.com/feed.xml'}
+              placeholder={
+                kind === 'telegram'
+                  ? '@channelname'
+                  : kind === 'bluesky'
+                    ? 'name.bsky.social'
+                    : 'https://example.com/feed.xml'
+              }
               placeholderTextColor={colors.muted}
               autoCapitalize="none"
               autoCorrect={false}
@@ -122,7 +184,13 @@ export default function Sources() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   add: { padding: 12, gap: 10 },
-  heading: { color: colors.muted, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
+  heading: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
   seg: { flexDirection: 'row', backgroundColor: colors.card, borderRadius: 8, padding: 3 },
   segBtn: { flex: 1, paddingVertical: 7, borderRadius: 6, alignItems: 'center' },
   segOn: { backgroundColor: colors.cardHigh },
@@ -136,7 +204,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 9,
   },
-  addBtn: { backgroundColor: colors.accent, borderRadius: 8, paddingHorizontal: 16, justifyContent: 'center' },
+  addBtn: {
+    backgroundColor: colors.accent,
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    justifyContent: 'center',
+  },
   addText: { color: '#fff', fontWeight: '700' },
   row: {
     flexDirection: 'row',
@@ -150,5 +223,6 @@ const styles = StyleSheet.create({
   },
   name: { color: colors.text, fontSize: 15, fontWeight: '600' },
   kind: { color: colors.muted, fontSize: 12 },
+  note: { color: colors.high, fontSize: 12 },
   status: { fontSize: 12 },
 });

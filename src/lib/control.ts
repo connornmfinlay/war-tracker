@@ -18,21 +18,6 @@ export interface ConflictMap {
 }
 
 export const CONFLICT_MAPS: ConflictMap[] = [
-  {
-    id: 'israel',
-    name: 'Israel / Gaza / Lebanon',
-    module: 'Israeli-Palestinian conflict detailed map',
-    theatre: 'mideast',
-    // Israel, Palestinian Authority, Jordan; Hezbollah, Lebanese army, Lebanese locals.
-    allied: [
-      ['blue', 'green0d0'],
-      ['blue', 'teal'],
-      ['green0d0', 'teal'],
-      ['red', 'grey'],
-      ['red', 'purple'],
-      ['grey', 'purple'],
-    ],
-  },
   { id: 'yemen', name: 'Yemen', module: 'Yemeni Civil War detailed map', theatre: 'redsea' },
   { id: 'sudan', name: 'Sudan', module: '2023 Sudanese Clashes detailed map', theatre: 'sudan' },
   { id: 'myanmar', name: 'Myanmar', module: 'Myanmar Civil War detailed map', theatre: 'asia' },

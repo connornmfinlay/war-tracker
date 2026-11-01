@@ -31,13 +31,13 @@ npx expo start --tunnel
   **Front lines** (Ukraine–Russia) come from DeepStateMap: occupied territory in red, contested grey,
   crossed swords where Russian attacks are under way. Refreshed every 30 min while the app is open;
   toggle with the "Front lines" chip.
-  **Town control** for 10 other wars (Israel/Gaza/Lebanon, Yemen, Sudan, Myanmar, Mali/Sahel,
+  **Town control** for 9 other wars (Yemen, Sudan, Myanmar, Mali/Sahel,
   Somalia, Ethiopia, Nigeria, CAR, Libya) comes from Wikipedia's "detailed map" modules. The base map already names
   every town, so only two kinds get a dot, coloured by the force holding it (split = contested):
   **cities** (the biggest tenth of the war's towns, larger dots) and **front-line towns** (red ring:
   contested, or near a town held by an opposing force; "near" scales with how spread out the
-  war's towns are, 10–60 km). Forces on the same side, such as Israel and the Palestinian
-  Authority, aren't treated as a front. A legend lists the forces on screen. Tap a dot for the
+  war's towns are, 10–60 km). Forces on the same side, such as Somalia's federal and regional
+  governments, aren't treated as a front. Both Israel wars show event symbols only, no town dots. A legend lists the forces on screen. Tap a dot for the
   town and who holds it. Refreshed every 6 h, one module at a time.
 - **Regional**: Middle East press in Hebrew, Arabic, Persian and Turkish (Ynet, Maariv, Haaretz,
   An-Nahar, BBC Persian, Iran International, IRNA, Asharq Al-Awsat, Sky News Arabia, Al Jazeera

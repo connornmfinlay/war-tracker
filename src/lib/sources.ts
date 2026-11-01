@@ -111,7 +111,7 @@ export const FRONTLINE_SOURCE: SourceDef = {
 
 /** Town-control layer from Wikipedia's "<war> detailed map" modules. Polled by poller.ts. */
 export const CONTROL_SOURCE: SourceDef = {
-  id: 'wikimaps', name: 'Wikipedia conflict maps (town control, 10 wars)', kind: 'frontline',
+  id: 'wikimaps', name: 'Wikipedia conflict maps (town control, 9 wars)', kind: 'frontline',
   target: 'https://en.wikipedia.org', filter: false, intervalSec: 6 * 3600,
 };
 

@@ -56,7 +56,8 @@ export const WARS: War[] = [
     // Israel, Gaza, the West Bank and the Golan.
     boxes: [[29.3, 33.4, 34, 35.9]],
     view: { lat: 31.7, lng: 35, span: 2.6 },
-    control: ['israel'],
+    // Event symbols only: the Wikipedia town map is too dense here (decided 2026-11-01).
+    control: [],
     sirens: true,
   },
   {
@@ -77,8 +78,8 @@ export const WARS: War[] = [
       [22, 30.5, 46.5, 57],
     ],
     view: { lat: 31, lng: 46, span: 22 },
-    // Wikipedia's Israel map also covers Lebanon.
-    control: ['israel'],
+    // Event symbols only: the Wikipedia town map is too dense here (decided 2026-11-01).
+    control: [],
     sirens: true,
   },
   {

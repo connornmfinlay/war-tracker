@@ -30,6 +30,8 @@ interface TrackerState {
   cellular: boolean;
   /** Persisted: the war the map is focused on. Map layers are only downloaded for this war. */
   watchWar: WarId | 'all';
+  /** Persisted: hide war buttons with no reports in the last 48 h. */
+  hideQuietWars: boolean;
   /** Persisted: poll less often on mobile data. */
   dataSaver: boolean;
   /** Set once the map has been opened, so the front-line data is only fetched when needed. */
@@ -45,6 +47,7 @@ interface TrackerState {
   toggle: (sourceId: string) => void;
   setDataSaver: (on: boolean) => void;
   setWatchWar: (war: WarId | 'all') => void;
+  setHideQuietWars: (hide: boolean) => void;
   addCustom: (source: SourceDef) => boolean;
   removeCustom: (sourceId: string) => void;
 }
@@ -66,6 +69,7 @@ export const useTracker = create<TrackerState>()(
       cellular: false,
       dataSaver: true,
       watchWar: 'all',
+      hideQuietWars: true,
 
       ingest: (sourceId, incoming) => {
         const { events, added } = mergeEvents(get().events, incoming);
@@ -101,6 +105,7 @@ export const useTracker = create<TrackerState>()(
       setCities: (cities) => set({ cities }),
       setDataSaver: (dataSaver) => set({ dataSaver }),
       setWatchWar: (watchWar) => set({ watchWar }),
+      setHideQuietWars: (hideQuietWars) => set({ hideQuietWars }),
 
       ingestRegional: (sourceId, incoming, error) =>
         set((s) => {
@@ -177,6 +182,7 @@ export const useTracker = create<TrackerState>()(
         cities: s.cities,
         dataSaver: s.dataSaver,
         watchWar: s.watchWar,
+        hideQuietWars: s.hideQuietWars,
       }),
     },
   ),

@@ -13,7 +13,7 @@ import { THREATS } from '@/lib/parsers';
 import { useTracker } from '@/lib/store';
 import { timeAgo } from '@/lib/time';
 import type { WarEvent } from '@/lib/types';
-import { inWar, type War, WAR_BY_ID, warAt, WARS } from '@/lib/wars';
+import { inWar, isQuiet, type War, WAR_BY_ID, warActivity, warAt, WARS } from '@/lib/wars';
 import { EventCard } from '@/ui/EventCard';
 import { LiveAlertBanner } from '@/ui/LiveAlertBanner';
 import { colors } from '@/ui/theme';
@@ -107,13 +107,25 @@ export default function WarMap() {
   }, [params.focus]);
 
   // Every located report in the time window, from all wars.
-  const located = useMemo(() => {
+  const allLocated = useMemo(() => {
     // Translated regional press joins the map when it's about the fighting.
     const translated = Object.values(regional).filter((e) => isWarRelated(`${e.title}\n${e.summary ?? ''}`));
     return [...Object.values(events), ...translated].filter(
-      (e) => e.kind !== 'redalert' && e.lat != null && e.lng != null && e.place && now - e.time <= windowMs,
+      (e) => e.kind !== 'redalert' && e.lat != null && e.lng != null && e.place,
     );
-  }, [events, regional, now, windowMs]);
+  }, [events, regional]);
+  const located = useMemo(
+    () => allLocated.filter((e) => now - e.time <= windowMs),
+    [allLocated, now, windowMs],
+  );
+
+  // Wars with no reports at all in the last 48 h can be hidden from the war buttons.
+  const hideQuiet = useTracker((s) => s.hideQuietWars);
+  const setHideQuiet = useTracker((s) => s.setHideQuietWars);
+  const activity = useMemo(() => warActivity(allLocated, now), [allLocated, now]);
+  const quietCount = WARS.filter((w) => isQuiet(activity, w.id)).length;
+  // The war being watched always keeps its button.
+  const shownWars = WARS.filter((w) => !hideQuiet || !isQuiet(activity, w.id) || war?.id === w.id);
 
   // Report counts per war, for the war buttons.
   const warCounts = useMemo(() => {
@@ -294,16 +306,32 @@ export default function WarMap() {
             active={!war}
             onPress={() => pickWar('all')}
           />
-          {WARS.map((w) => (
+          {shownWars.map((w) => (
             <WarButton
               key={w.id}
               label={w.label}
               color={w.color}
               count={warCounts[w.id] ?? 0}
               active={war?.id === w.id}
+              quiet={isQuiet(activity, w.id)}
               onPress={() => pickWar(w.id)}
             />
           ))}
+          {quietCount ? (
+            <Pressable
+              onPress={() => setHideQuiet(!hideQuiet)}
+              style={styles.quietBtn}
+              accessibilityRole="button"
+              accessibilityLabel={hideQuiet ? `Show ${quietCount} quiet wars` : 'Hide quiet wars'}
+            >
+              <MaterialCommunityIcons
+                name={hideQuiet ? 'eye-outline' : 'eye-off-outline'}
+                size={14}
+                color={colors.muted}
+              />
+              <Text style={styles.quietText}>{hideQuiet ? `${quietCount} quiet` : 'Hide quiet'}</Text>
+            </Pressable>
+          ) : null}
         </ScrollView>
       </View>
       <View style={styles.mapWrap}>
@@ -656,9 +684,11 @@ function WarButton(props: {
   color: string;
   count: number;
   active: boolean;
+  /** No reports in 48 h: drawn dimmed when shown. */
+  quiet?: boolean;
   onPress: () => void;
 }) {
-  const { label, color, count, active, onPress } = props;
+  const { label, color, count, active, quiet, onPress } = props;
   return (
     <Pressable
       onPress={onPress}
@@ -667,6 +697,7 @@ function WarButton(props: {
       style={[
         styles.war,
         active ? { backgroundColor: color, borderColor: color } : { borderColor: `${color}66` },
+        quiet && !active && styles.warQuiet,
       ]}
     >
       {active ? (
@@ -726,6 +757,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 7,
   },
+  warQuiet: { opacity: 0.45, borderStyle: 'dashed' },
+  quietBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.border,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  quietText: { color: colors.muted, fontSize: 12, fontWeight: '700' },
   warDot: { width: 9, height: 9, borderRadius: 5 },
   warText: { fontSize: 13, fontWeight: '700' },
   warCount: { fontSize: 12, fontWeight: '600' },

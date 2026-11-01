@@ -458,3 +458,21 @@ describe('bluesky and opt-in sources', () => {
     expect(isOn(src({ id: 'bbc' }), ['bbc'], [])).toBe(false);
   });
 });
+
+describe('quiet wars', () => {
+  it('counts located reports per war over 48 h', () => {
+    const { warActivity, isQuiet } = jest.requireActual('@/lib/wars');
+    const at = (lat: number, lng: number, hoursAgo: number) => ({ lat, lng, time: NOW - hoursAgo * 3600_000 });
+    const events = [
+      at(49.99, 36.23, 1), at(50.45, 30.52, 5), at(46.48, 30.72, 30), // Ukraine x3
+      at(13.63, 25.35, 2), at(15.5, 32.56, 60), // Sudan: one recent, one too old
+      { time: NOW }, // not located
+    ];
+    const a = warActivity(events, NOW);
+    expect(a.ukraine).toBe(3);
+    expect(a.sudan).toBe(1);
+    expect(isQuiet(a, 'ukraine')).toBe(false);
+    expect(isQuiet(a, 'sudan')).toBe(false); // one report is enough to stay visible
+    expect(isQuiet(a, 'myanmar')).toBe(true);
+  });
+});

@@ -193,3 +193,22 @@ export function warAt(lat: number, lng: number): War | undefined {
   }
   return best;
 }
+
+/** 48 hours: everything the app keeps, so the map's time window doesn't change what's quiet. */
+export const QUIET_WINDOW_MS = 48 * 3600_000;
+
+/** Located reports per war over the last 48 hours. */
+export function warActivity(
+  events: { lat?: number; lng?: number; time: number }[],
+  now = Date.now(),
+): Record<WarId, number> {
+  const counts = Object.fromEntries(WARS.map((w) => [w.id, 0])) as Record<WarId, number>;
+  for (const e of events) {
+    if (e.lat == null || e.lng == null || now - e.time > QUIET_WINDOW_MS) continue;
+    for (const w of WARS) if (inWar(w, e.lat, e.lng)) counts[w.id]++;
+  }
+  return counts;
+}
+
+/** Quiet: no located reports at all in the last 48 hours. */
+export const isQuiet = (activity: Record<WarId, number>, id: WarId) => activity[id] === 0;

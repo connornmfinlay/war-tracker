@@ -23,7 +23,9 @@ npx expo start --tunnel
   Israel · Iran · Iraq · Lebanon · US, Yemen · Red Sea, Sudan, Libya, Sahel · Nigeria, Ethiopia · Somalia, CAR,
   DR Congo, Myanmar, Pakistan · Afghanistan, or All wars). The picked war's button is filled in its
   colour and a "Watching" bar names it; the map then shows only that war's reports, front lines and
-  town control, and only its map layers are downloaded (`src/lib/wars.ts` has each war's area). The panel under the map lists the located reports;
+  town control, and only its map layers are downloaded (`src/lib/wars.ts` has each war's area).
+  Wars with no located reports in the last 48 h are hidden by default; the dashed "N quiet"
+  button at the end of the row shows them (dimmed) or hides them again. The panel under the map lists the located reports;
   tap one (or a marker) to zoom to that place and read its reports. Israeli siren areas are drawn as
   red circles. On the Live tab, tap a card's 📍 place name to see it on the map.
   **Front lines** (Ukraine–Russia) come from DeepStateMap: occupied territory in red, contested grey,

@@ -1,5 +1,7 @@
 # War Tracker
 
+[![CI](https://github.com/connornmfinlay/war-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/connornmfinlay/war-tracker/actions/workflows/ci.yml) · [See it on my portfolio](https://connornmfinlay.github.io/projects/#war-tracker)
+
 Real-time feed of war and conflict events, merged from many free sources. Expo / React Native app,
 run in Expo Go like the other apps:
 
@@ -95,3 +97,9 @@ post search, X (no free read API; the Nitter/xcancel mirrors are gone).
   settings persisted in AsyncStorage.
 
 Run `scripts/check.sh` after changes (typecheck, lint, tests).
+
+## Related projects
+
+- [daily-keruv](https://github.com/connornmfinlay/daily-keruv): daily habit app
+- [moving-to-israel](https://github.com/connornmfinlay/moving-to-israel): planner with an AI assistant
+- [Portfolio](https://connornmfinlay.github.io/) and [CV](https://connornmfinlay.github.io/cv/)
